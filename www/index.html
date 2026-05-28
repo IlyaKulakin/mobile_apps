@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="initial-scale=1, maximum-scale=1, user-scalable=no, width=device-width">
+    <title>Приложение «Уровень» для определения угла наклона поверхности</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #1a1a1a;
+            font-family: Roboto, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            color: #ffffff;
+            flex-direction: column;
+            user-select: none;
+        }
+        #container {
+            position: relative;
+            width: 280px;
+            height: 280px;
+            border: 4px solid #444;
+            border-radius: 50%;
+            background-color: #252525;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.6);
+            margin-bottom: 20px;
+        }
+        #ball {
+            position: absolute;
+            width: 44px;
+            height: 44px;
+            background-color: #ff5722;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.4);
+            transition: background-color 0.15s ease;
+        }
+        #center-mark {
+            position: absolute;
+            width: 48px;
+            height: 48px;
+            border: 2px dashed #555;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        #info {
+            font-size: 20px;
+            text-align: center;
+            line-height: 1.5;
+            margin-bottom: 25px;
+            height: 30px; 
+        }
+        #action-btn {
+            padding: 12px 35px;
+            font-size: 18px;
+            font-weight: bold;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            transition: background-color 0.2s;
+        }
+        #action-btn.active {
+            background-color: #f44336;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="container">
+        <div id="center-mark"></div>
+        <div id="ball"></div>
+    </div>
+
+    <div id="info">
+        <span id="text-status">Измерение остановлено</span>
+    </div>
+
+    <button id="action-btn" onclick="toggleLevel()">Измерить</button>
+
+    <script>
+        const ball = document.getElementById('ball');
+        const info = document.getElementById('info');
+        const actionBtn = document.getElementById('action-btn');
+
+        const maxRadius = 118; 
+        const tolerance = 0.4; 
+        let isRunning = false; 
+
+        let audioCtx = null;
+        let oscillator = null;
+
+        function toggleLevel() {
+            if (!isRunning) {
+                isRunning = true;
+                actionBtn.textContent = 'Остановить измерение';
+                actionBtn.classList.add('active');
+                
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                
+                window.addEventListener('deviceorientation', handleOrientation, true);
+            } else {
+                isRunning = false;
+                actionBtn.textContent = 'Измерить';
+                actionBtn.classList.remove('active');
+                
+                window.removeEventListener('deviceorientation', handleOrientation, true);
+                
+                stopSound();
+                ball.style.backgroundColor = '#ff5722'; 
+                ball.style.left = '50%'; 
+                ball.style.top = '50%';
+                info.innerHTML = '<span id="text-status">Измерение остановлено</span>';
+            }
+        }
+
+        function handleOrientation(event) {
+            let x = event.gamma; 
+            let y = event.beta;  
+
+            if (x > 90) x = 90;
+            if (x < -90) x = -90;
+            if (y > 90) y = 90;
+            if (y < -90) y = -90;
+
+            info.innerHTML = `X: ${x.toFixed(1)}° | Y: ${y.toFixed(1)}°`;
+
+            let moveX = x * 4;
+            let moveY = y * 4;
+
+            let distance = Math.sqrt(moveX * moveX + moveY * moveY);
+            if (distance > maxRadius) {
+                let angle = Math.atan2(moveY, moveX);
+                moveX = Math.cos(angle) * maxRadius;
+                moveY = Math.sin(angle) * maxRadius;
+            }
+
+            ball.style.left = `calc(50% + ${moveX}px)`;
+            ball.style.top = `calc(50% + ${moveY}px)`;
+
+            if (Math.abs(x) <= tolerance && Math.abs(y) <= tolerance) {
+                ball.style.backgroundColor = '#4CAF50'; 
+                playSound();
+            } else {
+                ball.style.backgroundColor = '#ff5722'; 
+                stopSound();
+            }
+        }
+
+        function playSound() {
+            if (!oscillator && audioCtx) {
+                oscillator = audioCtx.createOscillator();
+                oscillator.type = 'sine'; 
+                oscillator.frequency.setValueAtTime(440, audioCtx.currentTime); 
+                oscillator.connect(audioCtx.destination);
+                oscillator.start();
+            }
+        }
+
+        function stopSound() {
+            if (oscillator) {
+                oscillator.stop();
+                oscillator.disconnect();
+                oscillator = null;
+            }
+        }
+    </script>
+</body>
+</html>
